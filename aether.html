@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AETHER: Kota yang Kehilangan Warna</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d0d12;font-family:Arial,Helvetica,sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block}
+#hud{position:fixed;top:10px;left:10px;background:rgba(8,10,20,.62);padding:10px 14px;border-radius:14px;z-index:5;line-height:1.45;font-size:14px;backdrop-filter:blur(3px);border:1px solid rgba(255,255,255,.14)}
+#hud .t{font-size:18px;font-weight:bold;letter-spacing:2px;color:#ffd76a}
+#hud small{opacity:.72;font-size:11px}
+#dots{display:flex;gap:6px;margin:7px 0 4px}
+#dots i{width:15px;height:15px;border-radius:50%;background:#2a2a33;border:2px solid #55555f;display:block;transition:all .35s}
+#pops{font-size:12px;color:#c9c9d4}
+#vig{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 150px 55px rgba(8,8,18,.92);opacity:0;transition:opacity .45s;z-index:6}
+#toast{position:fixed;left:50%;bottom:calc(122px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(10,12,24,.82);border:1px solid rgba(255,255,255,.22);padding:9px 16px;border-radius:12px;font-size:14px;font-weight:bold;opacity:0;transition:opacity .4s;z-index:7;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#bubble{position:fixed;display:none;transform:translate(-50%,-116%);background:rgba(14,16,30,.92);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px 14px;max-width:min(340px,74vw);z-index:8;font-size:14px;line-height:1.5;pointer-events:auto;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#bubble:after{content:'';position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);border:10px solid transparent;border-top-color:rgba(14,16,30,.92);border-bottom:0}
+#bubble small{display:block;margin-top:5px;opacity:.55;font-size:10px;text-align:right}
+#joy{position:fixed;left:22px;bottom:calc(24px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.3);z-index:5;touch-action:none}
+#stick{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.85)}
+#jump{position:fixed;right:24px;bottom:calc(40px + env(safe-area-inset-bottom));width:88px;height:88px;border-radius:50%;border:0;z-index:5;background:linear-gradient(#8f6bff,#6a3df0);color:#fff;font-size:17px;font-weight:bold;letter-spacing:1px;box-shadow:0 6px 18px rgba(90,50,220,.45);touch-action:none;font-family:Arial,Helvetica,sans-serif}
+#jump:active{transform:scale(.94)}
+#story{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#1c1c3a 0%,#0d0d1e 65%,#08080f 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:10}
+#story h1{font-size:clamp(34px,8vw,58px);letter-spacing:4px;margin:0;color:#ffd76a;text-shadow:0 0 24px rgba(255,190,60,.4)}
+#story h2{font-size:clamp(16px,3.4vw,24px);margin:8px 0 14px;color:#cfd0e4;font-weight:normal}
+#story p{max-width:560px;line-height:1.75;color:#b9bcd2;font-size:clamp(13px,2.6vw,16px)}
+#story .ctr{margin-top:10px;color:#8b8fa8;font-size:12px}
+button.big{background:linear-gradient(#8f6bff,#6a3df0);color:#fff;border:0;padding:15px 34px;border-radius:999px;font-size:18px;font-weight:bold;margin-top:18px;cursor:pointer;box-shadow:0 8px 22px rgba(90,50,220,.4);letter-spacing:1px;font-family:Arial,Helvetica,sans-serif}
+button.big:active{transform:scale(.97)}
+#win{position:fixed;inset:0;background:rgba(12,14,34,.78);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:12;backdrop-filter:blur(2px)}
+#win h1{font-size:clamp(26px,6vw,46px);color:#ffd76a;letter-spacing:3px;margin:0;text-shadow:0 0 26px rgba(255,190,60,.5)}
+#win p{max-width:520px;line-height:1.7;color:#dfe1f2}
+#win .stats{margin:12px 0;color:#a9edc3;font-size:15px;background:rgba(10,30,18,.5);border:1px solid rgba(120,220,160,.3);padding:10px 20px;border-radius:12px}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+<div id="hud">
+  <div class="t">✦ AETHER</div>
+  <div>Kristal Warna: <span id="score">0</span>/5</div>
+  <div id="dots"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="pops">Bayangan dilompati: <span id="popsN">0</span></div>
+  <small>PC: WASD / Panah + Spasi &bull; E ngobrol<br>HP: Joystick + LOMPAT</small>
+</div>
+<div id="vig"></div>
+<div id="toast"></div>
+<div id="bubble"><span id="btext"></span><small>E / ketuk: lanjut</small></div>
+<div id="joy"><div id="stick"></div></div>
+<button id="jump">LOMPAT</button>
+<div id="story">
+  <h1>✦ AETHER ✦</h1>
+  <h2>Kota yang Kehilangan Warna</h2>
+  <p>Robot biru mahkota emas bangun di kota yang jadi abu-abu.<br>
+  Kucing kacamata hitam berkata: "Cari 5 Kristal Warna yang dicuri Bayangan!<br>
+  Tiap kristal ketemu, kota ini berwarna lagi."</p>
+  <div class="ctr">Ikuti tiang cahaya di kejauhan &bull; Lompati Bayangan dari atas</div>
+  <button id="btnStart" class="big">▶ MULAI MAIN</button>
+</div>
+<div id="win">
+  <h1>✦ KOTA BERWARNA KEMBALI ✦</h1>
+  <p>Kucing Kacamata: "Huraa! Lima kristal pulang, dan kota menyala lagi!<br>Aku bisa lihat warna buluku... eh, kumisku lagi. Terima kasih, Aether!"</p>
+  <div class="stats">Waktu: <span id="winTime">0:00</span> &bull; Bayangan dilompati: <span id="winPops">0</span></div>
+  <button id="btnAgain" class="big">↻ MAIN LAGI</button>
+</div>
+<script>
+// ================= UTIL & STATE =================
+const $=id=>document.getElementById(id);
+window.__aeErr=null;
+addEventListener('error',e=>{window.__aeErr=String(e.message||e);});
+const PALETTE=[0xff5c8a,0xffc93c,0x3cd6ff,0x7cff6b,0xb36bff];
+const CNAMES=['PINK','KUNING','BIRU','HIJAU','UNGU'];
+const WHITE=new THREE.Color(0xffffff),WARM=new THREE.Color(0xfff0d6);
+const GRAY_B=new THREE.Color(0x6e6e74),GRAY_G=new THREE.Color(0x4c4c52),GREEN_G=new THREE.Color(0x7fae5a);
+const SKY_GRAY=new THREE.Color(0x232333),SKY_LIVE=new THREE.Color(0x8fd0ff);
+let started=false,won=false,collected=0,pops=0,elapsed=0,skyCur=0,shakeT=0,confettiT=0,confAcc=0;
+let onGround=true,squash=1,kbx=0,kbz=0;
+const keys={};
+// ================= RENDERER / SCENE =================
+const scene=new THREE.Scene();
+scene.background=SKY_GRAY.clone();
+scene.fog=new THREE.Fog(scene.background.getHex(),30,120);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
+camera.position.set(0,9.5,13.5);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+const amb=new THREE.AmbientLight(0xffffff,.55);scene.add(amb);
+const hemi=new THREE.HemisphereLight(0xbfd6ff,0x3a3a44,.4);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,.85);sun.position.set(18,30,12);scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(140,140),new THREE.MeshLambertMaterial({color:GRAY_G.clone()}));
+ground.rotation.x=-Math.PI/2;scene.add(ground);
+// ================= KRISTAL + BEACON =================
+const CRYS=[];
+PALETTE.forEach((c,i)=>{
+  const pos=new THREE.Vector3(Math.cos(i*1.4)*22,1.4,Math.sin(i*1.4)*22);
+  const k=new THREE.Mesh(new THREE.OctahedronGeometry(.8),new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.3}));
+  k.position.copy(pos);scene.add(k);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,70,12,1,true),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.14,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  beam.position.set(pos.x,35,pos.z);scene.add(beam);
+  const ped=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,.25,16),new THREE.MeshLambertMaterial({color:0x2c2c34}));
+  ped.position.set(pos.x,.12,pos.z);scene.add(ped);
+  CRYS.push({mesh:k,beam:beam,color:c,pos:pos,got:false});
+});
+// ================= KOTA ABU-ABU =================
+const buildings=[];
+const spots=CRYS.map(c=>c.pos);
+function placeOK(x,z){
+  if(Math.hypot(x,z)<10)return false;
+  if(Math.hypot(x-3.2,z-2.8)<4)return false;
+  for(const s of spots){if(Math.hypot(x-s.x,z-s.z)<5.2)return false;}
+  for(const b of buildings){if(Math.abs(x-b.position.x)<4.4&&Math.abs(z-b.position.z)<4.4)return false;}
+  return true;
+}
+for(let i=0;i<28;i++){
+  let x=0,z=0,tries=0,ok=false;
+  while(tries<70&&!ok){x=(Math.random()-.5)*104;z=(Math.random()-.5)*104;tries++;ok=placeOK(x,z);}
+  const h=4+Math.random()*10;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(4,h,4),new THREE.MeshLambertMaterial({color:GRAY_B.clone()}));
+  m.position.set(x,h/2,z);
+  let bi=0,bd=1e9;
+  spots.forEach((s,si)=>{const dd=Math.hypot(x-s.x,z-s.z);if(dd<bd){bd=dd;bi=si;}});
+  m.userData.ci=bi;
+  scene.add(m);buildings.push(m);
+}
+// bunga kecil yang ikut berwarna saat kota hidup
+const flowers=[];
+for(let i=0;i<36;i++){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(.22,.34,.22),new THREE.MeshLambertMaterial({color:0x3d3d44}));
+  m.position.set((Math.random()-.5)*106,.17,(Math.random()-.5)*106);
+  m.userData.tc=new THREE.Color(PALETTE[i%5]);
+  scene.add(m);flowers.push(m);
+}
+// ================= ROBOT AETHER =================
+const player=new THREE.Group();
+const mBody=new THREE.Mesh(new THREE.BoxGeometry(1,1.4,1),new THREE.MeshLambertMaterial({color:0x2288ff}));mBody.position.y=1;player.add(mBody);
+const mHead=new THREE.Mesh(new THREE.BoxGeometry(.9,.8,.9),new THREE.MeshLambertMaterial({color:0x66ccff}));mHead.position.y=2.15;player.add(mHead);
+const mCrown=new THREE.Mesh(new THREE.CylinderGeometry(.45,.55,.35,6),new THREE.MeshLambertMaterial({color:0xffd700,emissive:0xffd700,emissiveIntensity:.25}));mCrown.position.y=2.78;player.add(mCrown);
+const eL=new THREE.Mesh(new THREE.BoxGeometry(.13,.18,.06),new THREE.MeshBasicMaterial({color:0x101418}));eL.position.set(-.2,2.22,.46);player.add(eL);
+const eR=eL.clone();eR.position.x=.2;player.add(eR);
+const legL=new THREE.Group();legL.position.set(-.25,.62,0);
+const lL=new THREE.Mesh(new THREE.BoxGeometry(.3,.55,.3),new THREE.MeshLambertMaterial({color:0x1b5fb0}));lL.position.y=-.28;legL.add(lL);player.add(legL);
+const legR=new THREE.Group();legR.position.set(.25,.62,0);
+const lR=lL.clone();legR.add(lR);player.add(legR);
+const armL=new THREE.Group();armL.position.set(-.65,1.6,0);
+const aL=new THREE.Mesh(new THREE.BoxGeometry(.22,.62,.22),new THREE.MeshLambertMaterial({color:0x66ccff}));aL.position.y=-.3;armL.add(aL);player.add(armL);
+const armR=new THREE.Group();armR.position.set(.65,1.6,0);
+const aR=aL.clone();armR.add(aR);player.add(armR);
+scene.add(player);
+const PV=new THREE.Vector3(0,0,0);
+let walkT=0;
+// ================= KUCING KACAMATA =================
+const cat=new THREE.Group();
+const cb=new THREE.Mesh(new THREE.BoxGeometry(1.2,.5,.55),new THREE.MeshLambertMaterial({color:0x121218}));cb.position.y=.5;cat.add(cb);
+const chd=new THREE.Mesh(new THREE.BoxGeometry(.55,.5,.5),new THREE.MeshLambertMaterial({color:0x121218}));chd.position.set(0,.95,.62);cat.add(chd);
+const earG=new THREE.ConeGeometry(.13,.26,4);
+const ear1=new THREE.Mesh(earG,new THREE.MeshLambertMaterial({color:0x121218}));ear1.position.set(-.18,1.3,.62);cat.add(ear1);
+const ear2=ear1.clone();ear2.position.x=.18;cat.add(ear2);
+const gls=new THREE.Mesh(new THREE.BoxGeometry(.5,.14,.07),new THREE.MeshBasicMaterial({color:0x05070a}));gls.position.set(0,1.0,.9);cat.add(gls);
+const glint=new THREE.Mesh(new THREE.BoxGeometry(.1,.035,.03),new THREE.MeshBasicMaterial({color:0x9fc4ff}));glint.position.set(-.1,1.04,.9);cat.add(glint);
+const tail=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,.6),new THREE.MeshLambertMaterial({color:0x121218}));tail.position.set(0,.78,-.72);tail.rotation.x=.8;cat.add(tail);
+cat.position.set(3.2,0,2.8);scene.add(cat);
+// ================= BAYANGAN =================
+function mkShadow(){
+  const g=new THREE.Group();
+  const b=new THREE.Mesh(new THREE.SphereGeometry(.62,12,10),new THREE.MeshLambertMaterial({color:0x14141c}));
+  b.scale.y=.78;b.position.y=.52;g.add(b);
+  const e1=new THREE.Mesh(new THREE.BoxGeometry(.11,.16,.05),new THREE.MeshBasicMaterial({color:0xf4f6ff}));e1.position.set(-.18,.6,.55);g.add(e1);
+  const e2=e1.clone();e2.position.x=.18;g.add(e2);
+  return g;
+}
+const SH=[];
+for(let i=0;i<7;i++){
+  const s=mkShadow();
+  s.userData={guard:i<5?i:null,ang:i*1.25,wx:(Math.random()-.5)*80,wz:(Math.random()-.5)*80,cd:0,respawn:0};
+  if(i<5){s.position.set(CRYS[i].pos.x+Math.cos(s.userData.ang)*2.3,0,CRYS[i].pos.z+Math.sin(s.userData.ang)*2.3);}
+  else{s.position.set((Math.random()-.5)*80,0,(Math.random()-.5)*80);}
+  scene.add(s);SH.push(s);
+}
+function respawnShadow(s){
+  let x=0,z=0;
+  do{x=(Math.random()-.5)*96;z=(Math.random()-.5)*96;}while(Math.hypot(x-player.position.x,z-player.position.z)<18);
+  s.position.set(x,0,z);s.visible=true;s.userData.cd=1;s.userData.guard=null;
+}
+// ================= PARTIKEL & RIPPLE =================
+const pool=[];
+for(let i=0;i<140;i++){
+  const p=new THREE.Mesh(new THREE.BoxGeometry(.14,.14,.14),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true}));
+  p.visible=false;scene.add(p);
+  pool.push({m:p,vx:0,vy:0,vz:0,life:0,max:1});
+}
+function burst(x,y,z,color,n,pw){
+  pw=pw||5;let c=0;
+  for(const p of pool){
+    if(p.life>0)continue;
+    p.m.visible=true;p.m.material.color.set(color);p.m.material.opacity=1;
+    p.m.position.set(x,y,z);
+    const a=Math.random()*Math.PI*2,r=pw*(.4+Math.random()*.6);
+    p.vx=Math.cos(a)*r;p.vy=(.5+Math.random())*pw;p.vz=Math.sin(a)*r;
+    p.max=p.life=.6+Math.random()*.5;
+    if(++c>=n)break;
+  }
+}
+const ripples=[];
+function spawnRipple(color){
+  const m=new THREE.Mesh(new THREE.RingGeometry(1,1.3,40),new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:.85,side:THREE.DoubleSide}));
+  m.rotation.x=-Math.PI/2;m.position.set(player.position.x,.06,player.position.z);
+  scene.add(m);ripples.push({m:m,t:0});
+}
+// ================= AUDIO PROSEDURAL =================
+const AC={
+  ctx:null,master:null,
+  init(){
+    if(this.ctx)return;
+    const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    this.ctx=new C();
+    this.master=this.ctx.createGain();this.master.gain.value=.5;this.master.connect(this.ctx.destination);
+    this.pad();
+  },
+  tone(f,dur,type,vol,slideTo){
+    if(!this.ctx)return;
+    const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(30,slideTo),t+dur);
+    g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur+.02);
+  },
+  noise(dur,vol,lp){
+    if(!this.ctx)return;
+    const ctx=this.ctx,n=Math.floor(ctx.sampleRate*dur),buf=ctx.createBuffer(1,n,ctx.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+    const s=ctx.createBufferSource();s.buffer=buf;
+    const g=ctx.createGain();g.gain.value=vol;
+    let node=s;
+    if(lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;s.connect(f);node=f;}
+    node.connect(g);g.connect(this.master);s.start();
+  },
+  jump(){this.tone(300,.14,'square',.16,620);},
+  land(){this.noise(.07,.1,900);},
+  bump(){this.tone(120,.18,'sawtooth',.22,60);this.noise(.12,.12,300);},
+  pop(){this.tone(900,.1,'square',.14,180);this.tone(1400,.14,'triangle',.1,2400);},
+  talk(){this.tone(480+Math.random()*320,.05,'square',.045);},
+  pickup(){[523,659,784,1046].forEach((f,i)=>{setTimeout(()=>this.tone(f,.35,'triangle',.18),i*95);});this.noise(.5,.06,4000);},
+  wave(){[261,329,392,523].forEach((f,i)=>{setTimeout(()=>this.tone(f,1.6,'sine',.1),i*60);});this.noise(1.2,.08,600);},
+  fanfare(){
+    [[392,0],[523,.12],[659,.24],[784,.36],[1046,.5],[784,.7],[1046,.85]].forEach(a=>{
+      setTimeout(()=>{this.tone(a[0],.5,'triangle',.2);this.tone(a[0]/2,.5,'sine',.12);},a[1]*1000);
+    });
+  },
+  pad(){
+    const ctx=this.ctx,g=ctx.createGain();g.gain.value=.05;g.connect(this.master);
+    const chords=[[220,277.2,329.6],[196,246.9,293.7],[174.6,220,261.6],[164.8,207.7,246.9]];
+    let ci=0,cur=null;
+    const play=()=>{
+      if(cur){cur.forEach(o=>{try{o.stop(ctx.currentTime+.1);}catch(e){}});}
+      cur=chords[ci].map(f=>{
+        const o=ctx.createOscillator(),og=ctx.createGain();
+        o.type='sine';o.frequency.value=f;o.detune.value=(Math.random()-.5)*6;
+        og.gain.setValueAtTime(.0001,ctx.currentTime);
+        og.gain.linearRampToValueAtTime(.33,ctx.currentTime+1.8);
+        og.gain.linearRampToValueAtTime(.0001,ctx.currentTime+5.9);
+        o.connect(og);og.connect(g);o.start();o.stop(ctx.currentTime+6);
+        return o;
+      });
+      ci=(ci+1)%chords.length;
+    };
+    play();
+    setInterval(play,6000);
+  }
+};
+document.addEventListener('pointerdown',()=>{if(AC.ctx&&AC.ctx.state==='suspended')AC.ctx.resume();});
+// ================= INPUT: KEYBOARD =================
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  keys[k]=true;
+  if([' ','arrowup','arrowdown','arrowleft','arrowright'].indexOf(k)>=0)e.preventDefault();
+  if(e.code==='Space')jump();
+  if((k==='e'||k==='enter')&&!e.repeat)interact();
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+// ================= INPUT: JOYSTICK (Pointer Events = mouse+touch) =================
+const joy=$('joy'),stick=$('stick');
+let joyId=null,jx=0,jy=0;
+function joyMove(e){
+  const r=joy.getBoundingClientRect();
+  let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+  const d=Math.hypot(dx,dy),max=r.width/2-6;
+  if(d>max){dx*=max/d;dy*=max/d;}
+  stick.style.transform='translate('+dx+'px,'+dy+'px)';
+  jx=dx/max;jy=dy/max;
+}
+joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;try{joy.setPointerCapture(joyId);}catch(err){}joyMove(e);e.preventDefault();});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e);});
+const joyEnd=e=>{if(e.pointerId===joyId){joyId=null;jx=0;jy=0;stick.style.transform='translate(0px,0px)';}};
+joy.addEventListener('pointerup',joyEnd);
+joy.addEventListener('pointercancel',joyEnd);
+// ================= INPUT: TOMBOL LOMPAT =================
+$('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump();});
+// ================= DIALOG KUCING (TYPEWRITER) =================
+const bub=$('bubble');
+let bLines=[],bIdx=0,bShown=0,bTyping=false,bActive=false,bChapter=-1;
+function catLines(){
+  if(collected===0)return[
+    'Psst! Robot mahkota! Aku Kucing Kacamata. Kota ini dicuri warnanya oleh Bayangan!',
+    'Ada 5 Kristal Warna tersebar di kota. Tiap kristal pulang, sebagian kota berwarna lagi!',
+    'Lihat tiang cahaya di kejauhan? Itu lokasi kristal. Ikuti cahayanya!',
+    'Bayangan suka menghadang. Lompati mereka dari atas — mereka benci disentuh dari langit!'
+  ];
+  if(collected<5)return[
+    'Warna '+collected+'/5 sudah kembali! Teruskan!',
+    'Kristal berikutnya menunggu di tiang cahaya.',
+    'Bayangan makin gelisah... tapi kamu jagoan, Aether!'
+  ];
+  return[
+    'KOTA BERWARNA KEMBALI! Huurra!',
+    'Aku bisa melihat warna kumisku lagi! Hitam pekat... tapi hitam yang bahagia.',
+    'Terima kasih, Aether!'
+  ];
+}
+function chapterId(){return collected===0?0:(collected<5?1:2);}
+function updateBubble(dt){
+  const near=started&&!won&&player.position.distanceTo(cat.position)<7;
+  if(won){if(bActive){bActive=false;bub.style.display='none';}return;}
+  if(near&&!bActive){
+    bActive=true;bub.style.display='block';
+    const ch=chapterId();
+    if(ch!==bChapter){bChapter=ch;bIdx=0;}
+    bLines=catLines();bShown=0;bTyping=true;
+  }
+  if(!near&&bActive){bActive=false;bub.style.display='none';}
+  if(bActive&&bTyping){
+    bShown+=dt*34;
+    const L=bLines[bIdx];
+    if(bShown>=L.length){bShown=L.length;bTyping=false;}
+    $('btext').textContent=L.slice(0,Math.floor(bShown));
+  }
+}
+function interact(){
+  if(!bActive)return;
+  if(bTyping){bTyping=false;bShown=bLines[bIdx].length;$('btext').textContent=bLines[bIdx];}
+  else{bIdx=(bIdx+1)%bLines.length;bShown=0;bTyping=true;}
+  AC.talk();
+}
+bub.addEventListener('pointerdown',e=>{e.preventDefault();interact();});
+// ================= UI KECIL =================
+const dots=[...document.querySelectorAll('#dots i')];
+let toastT=null;
+function showToast(s){
+  const t=$('toast');t.textContent=s;t.style.opacity=1;
+  clearTimeout(toastT);toastT=setTimeout(()=>{t.style.opacity=0;},2800);
+}
+function flashVig(){
+  const v=$('vig');v.style.opacity=.95;
+  setTimeout(()=>{v.style.opacity=0;},130);
+}
+function fmt(s){const m=Math.floor(s/60),ss=Math.floor(s%60);return m+':'+(ss<10?'0':'')+ss;}
+function updateHUD(){$('score').textContent=collected;$('popsN').textContent=pops;}
+// ================= LOGIKA INTI =================
+function jump(){
+  if(!started||won)return;
+  if(onGround){PV.y=9.6;onGround=false;squash=1.14;AC.jump();}
+}
+function popShadow(i){
+  const s=SH[i];
+  s.visible=false;s.userData.respawn=8;
+  pops++;updateHUD();
+  burst(s.position.x,.9,s.position.z,0x22222e,14,4);
+  burst(s.position.x,1.1,s.position.z,0xffffff,6,3);
+  AC.pop();
+  PV.y=7;onGround=false;
+}
+function collect(i){
+  const c=CRYS[i];
+  if(c.got)return;
+  c.got=true;collected++;updateHUD();
+  burst(c.pos.x,1.6,c.pos.z,c.color,22,6);
+  spawnRipple(c.color);
+  AC.pickup();AC.wave();
+  let n=0;
+  buildings.forEach(b=>{
+    if(b.userData.ci===i){
+      n++;
+      bTweens.push({mat:b.material,fc:b.material.color.clone(),tc:new THREE.Color(c.color),t:0,dur:1.4});
+      b.material.emissive.set(c.color);
+    }
+  });
+  bChapter=-1;
+  const hex='#'+c.color.toString(16).padStart(6,'0');
+  dots[i].style.background=hex;dots[i].style.borderColor='#ffffff';dots[i].style.boxShadow='0 0 10px '+hex;
+  showToast('Kristal '+CNAMES[i]+' pulang! '+n+' bangunan berwarna lagi ✦');
+  if(collected===5)setTimeout(showWin,1700);
+}
+const bTweens=[];
+function showWin(){
+  if(won)return;
+  won=true;confettiT=6;
+  $('winTime').textContent=fmt(elapsed);
+  $('winPops').textContent=pops;
+  $('win').style.display='flex';
+  AC.fanfare();
+  SH.forEach(s=>{if(s.visible){s.visible=false;burst(s.position.x,.9,s.position.z,0x22222e,10,4);}});
+  bub.style.display='none';bActive=false;
+  $('toast').style.opacity=0;
+}
+$('btnStart').addEventListener('click',()=>{
+  $('story').style.display='none';
+  AC.init();
+  started=true;
+});
+$('btnAgain').addEventListener('click',()=>location.reload());
+// ================= DEBUG API (smoke test) =================
+window.G={
+  get started(){return started;},get won(){return won;},
+  get collected(){return collected;},get pops(){return pops;},
+  get time(){return elapsed;},
+  keys:keys,P:player,PV:PV,SH:SH,CRYS:CRYS,bld:buildings,AC:AC,
+  start(){$('btnStart').click();},
+  collect:collect,jump:jump,
+  tp(x,z){player.position.set(x,0,z);},
+  popShadow:popShadow
+};
+// ================= GAME LOOP =================
+const camT=new THREE.Vector3(),lookT=new THREE.Vector3();
+let last=performance.now(),t=0;
+function step(dt){
+  t+=dt;
+  // --- gerak pemain ---
+  if(started&&!won){
+    let ix=((keys['d']||keys['arrowright'])?1:0)-((keys['a']||keys['arrowleft'])?1:0)+jx;
+    let iz=((keys['s']||keys['arrowdown'])?1:0)-((keys['w']||keys['arrowup'])?1:0)+jy;
+    let mag=Math.hypot(ix,iz);
+    if(mag>1){ix/=mag;iz/=mag;mag=1;}
+    player.position.x+=ix*8.5*dt+kbx*dt;
+    player.position.z+=iz*8.5*dt+kbz*dt;
+    kbx*=Math.exp(-5*dt);kbz*=Math.exp(-5*dt);
+    PV.y-=26*dt;
+    player.position.y+=PV.y*dt;
+    if(player.position.y<=0){
+      if(!onGround){AC.land();squash=.8;}
+      player.position.y=0;PV.y=0;onGround=true;
+    }
+    // tabrakan gedung (slide AABB)
+    for(const b of buildings){
+      const dx=player.position.x-b.position.x,dz=player.position.z-b.position.z;
+      const ex=2.45,ez=2.45;
+      if(Math.abs(dx)<ex&&Math.abs(dz)<ez){
+        const ox=ex-Math.abs(dx),oz=ez-Math.abs(dz);
+        if(ox<oz)player.position.x=b.position.x+Math.sign(dx||1)*ex;
+        else player.position.z=b.position.z+Math.sign(dz||1)*ez;
+      }
+    }
+    // batas dunia
+    player.position.x=Math.max(-57,Math.min(57,player.position.x));
+    player.position.z=Math.max(-57,Math.min(57,player.position.z));
+    // ambil kristal
+    CRYS.forEach((c,i)=>{
+      if(c.got)return;
+      if(Math.hypot(player.position.x-c.pos.x,player.position.z-c.pos.z)<1.7)collect(i);
+    });
+    // animasi jalan
+    walkT+=dt*10*mag;
+    const sw=Math.sin(walkT)*.55*mag;
+    legL.rotation.x=sw;legR.rotation.x=-sw;
+    armL.rotation.x=-sw*.8;armR.rotation.x=sw*.8;
+    if(mag>.05&&!onGround)PV.y-=0; // no-op guard
+    elapsed+=dt;
+  }
+  squash+=(1-squash)*Math.min(1,dt*6);
+  player.scale.y=squash;
+  // --- kamera ---
+  camT.set(player.position.x,player.position.y+9.5,player.position.z+13.5);
+  camera.position.lerp(camT,1-Math.pow(.0015,dt));
+  lookT.set(player.position.x,2,player.position.z-2);
+  camera.lookAt(lookT);
+  if(shakeT>0){
+    shakeT-=dt;
+    camera.position.x+=(Math.random()-.5)*shakeT*1.4;
+    camera.position.y+=(Math.random()-.5)*shakeT*1.4;
+  }
+  // --- idle dunia ---
+  mCrown.rotation.y+=dt*1.2;
+  mBody.position.y=1+Math.sin(t*2)*.02;
+  tail.rotation.z=Math.sin(t*3)*.3;
+  cat.lookAt(player.position.x,0,player.position.z);
+  CRYS.forEach((c,i)=>{
+    if(c.got){
+      c.mesh.scale.multiplyScalar(Math.max(0,1-dt*3.2));
+      if(c.mesh.scale.x<.03)c.mesh.visible=false;
+      c.beam.material.opacity=Math.max(0,c.beam.material.opacity-dt*.2);
+      if(c.beam.material.opacity<=0)c.beam.visible=false;
+      return;
+    }
+    c.mesh.rotation.y+=dt*1.6;
+    c.mesh.position.y=1.4+Math.sin(t*2+i)*.18;
+    c.mesh.material.emissiveIntensity=.3+.18*Math.sin(t*3+i);
+    c.beam.material.opacity=.12+.05*Math.sin(t*2+i);
+  });
+  // --- bayangan ---
+  SH.forEach((s,i)=>{
+    const u=s.userData;
+    if(!s.visible){u.respawn-=dt;if(u.respawn<=0&&!won)respawnShadow(s);return;}
+    if(u.guard!==null&&CRYS[u.guard].got){u.guard=null;u.wx=(Math.random()-.5)*80;u.wz=(Math.random()-.5)*80;}
+    if(u.guard!==null){
+      u.ang+=dt*.9;
+      s.position.x=CRYS[u.guard].pos.x+Math.cos(u.ang)*2.3;
+      s.position.z=CRYS[u.guard].pos.z+Math.sin(u.ang)*2.3;
+    }else{
+      const dx=u.wx-s.position.x,dz=u.wz-s.position.z,d=Math.hypot(dx,dz);
+      if(d<.5){u.wx=(Math.random()-.5)*90;u.wz=(Math.random()-.5)*90;}
+      else{s.position.x+=dx/d*1.9*dt;s.position.z+=dz/d*1.9*dt;}
+    }
+    s.position.y=Math.sin(t*2.4+i*1.7)*.14;
+    s.rotation.y+=dt*.8;
+    u.cd-=dt;
+    if(started&&!won){
+      const dx=player.position.x-s.position.x,dz=player.position.z-s.position.z,d=Math.hypot(dx,dz);
+      if(d<1.2){
+        if(PV.y<-2&&player.position.y>.75)popShadow(i);
+        else if(player.position.y<.75&&u.cd<=0){
+          u.cd=.9;
+          const n=1/(d||1);
+          kbx=dx*n*8;kbz=dz*n*8;
+          flashVig();shakeT=.3;AC.bump();
+        }
+      }
+    }
+  });
+  // --- partikel ---
+  for(const p of pool){
+    if(p.life<=0)continue;
+    p.life-=dt;
+    p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;
+    p.vy-=14*dt;
+    if(p.m.position.y<.07){p.m.position.y=.07;p.vy*=-.4;p.vx*=.7;p.vz*=.7;}
+    const k=Math.max(0,p.life/p.max);
+    p.m.material.opacity=k;
+    p.m.scale.setScalar(.4+k*.9);
+    if(p.life<=0)p.m.visible=false;
+  }
+  // --- ripple ---
+  for(let i=ripples.length-1;i>=0;i--){
+    const r=ripples[i];r.t+=dt;
+    const s=1+r.t*17;
+    r.m.scale.set(s,s,1);
+    r.m.material.opacity=.85*(1-r.t/1.1);
+    if(r.t>1.1){scene.remove(r.m);ripples.splice(i,1);}
+  }
+  // --- tween warna gedung ---
+  for(let i=bTweens.length-1;i>=0;i--){
+    const w=bTweens[i];w.t+=dt/w.dur;
+    const k=Math.min(1,w.t);
+    w.mat.color.copy(w.fc).lerp(w.tc,k);
+    w.mat.emissiveIntensity=Math.max(0,.6*(1-k));
+    if(k>=1){w.mat.emissiveIntensity=0;bTweens.splice(i,1);}
+  }
+  // --- restorasi warna kota (langit, tanah, cahaya, bunga) ---
+  const target=collected/5;
+  skyCur+=(target-skyCur)*Math.min(1,dt*1.2);
+  scene.background.copy(SKY_GRAY).lerp(SKY_LIVE,skyCur);
+  scene.fog.color.copy(scene.background);
+  amb.intensity=.55+.5*skyCur;
+  hemi.intensity=.4+.25*skyCur;
+  sun.intensity=.85+.3*skyCur;
+  sun.color.copy(WHITE).lerp(WARM,skyCur);
+  ground.material.color.copy(GRAY_G).lerp(GREEN_G,skyCur);
+  flowers.forEach(f=>{f.material.color.copy(GRAY_B).lerp(f.userData.tc,skyCur);});
+  // --- konfeti kemenangan ---
+  if(confettiT>0){
+    confettiT-=dt;confAcc+=dt;
+    if(confAcc>.22){
+      confAcc=0;
+      burst(player.position.x+(Math.random()-.5)*16,6+Math.random()*4,player.position.z+(Math.random()-.5)*16,PALETTE[Math.floor(Math.random()*5)],12,3);
+    }
+  }
+  updateBubble(dt);
+}
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min((now-last)/1000,.05);
+  last=now;
+  step(dt);
+  renderer.render(scene,camera);
+  if(bActive){
+    const v=new THREE.Vector3(cat.position.x,1.9,cat.position.z).project(camera);
+    if(v.z<1){
+      bub.style.left=((v.x*.5+.5)*innerWidth)+'px';
+      bub.style.top=((-v.y*.5+.5)*innerHeight)+'px';
+    }
+  }
+}
+requestAnimationFrame(loop);
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
